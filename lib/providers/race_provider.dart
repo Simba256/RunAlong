@@ -6,13 +6,17 @@ import '../models/runner.dart';
 import '../services/firebase_service.dart';
 
 class RaceProvider with ChangeNotifier {
-  final FirebaseService _firebaseService = FirebaseService();
+  final FirebaseService _firebaseService;
 
   Race? _currentRace;
   String? _currentRunnerId;
   String? _errorMessage;
   bool _isLoading = false;
   Timer? _updateTimer;
+
+  // Constructor with dependency injection
+  RaceProvider({required FirebaseService firebaseService})
+      : _firebaseService = firebaseService;
 
   // Getters
   Race? get currentRace => _currentRace;

@@ -6,8 +6,12 @@ import '../constants/app_constants.dart';
 import '../services/location_service.dart';
 
 class LocationProvider with ChangeNotifier {
-  final LocationService _locationService = LocationService();
+  final LocationService _locationService;
   Timer? _updateTimer;
+
+  // Constructor with dependency injection
+  LocationProvider({LocationService? locationService})
+      : _locationService = locationService ?? LocationService();
 
   Position? _currentPosition;
   double _distance = 0.0;

@@ -5,6 +5,7 @@ import 'firebase_options.dart';
 import 'providers/location_provider.dart';
 import 'providers/race_provider.dart';
 import 'screens/home_screen.dart';
+import 'services/firebase_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,8 +32,21 @@ class RunAlongApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => LocationProvider()),
-        ChangeNotifierProvider(create: (_) => RaceProvider()),
+        // Service providers (singletons)
+        Provider<FirebaseService>(
+          create: (_) => FirebaseService(),
+          dispose: (_, service) => service.dispose(),
+        ),
+
+        // State providers with dependency injection
+        ChangeNotifierProvider(
+          create: (_) => LocationProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (context) => RaceProvider(
+            firebaseService: context.read<FirebaseService>(),
+          ),
+        ),
       ],
       child: MaterialApp(
         title: 'RunAlong',
