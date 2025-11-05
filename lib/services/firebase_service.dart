@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import '../constants/app_constants.dart';
 import '../models/race.dart';
 import '../models/runner.dart';
+import '../utils/retry_helper.dart';
 
 class FirebaseService {
   final FirebaseDatabase _database = FirebaseDatabase.instance;
@@ -23,65 +25,80 @@ class FirebaseService {
     return 'runner_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999)}';
   }
 
-  // Create a new race
+  // Create a new race with retry logic
   Future<String> createRace(String runnerId, String runnerName) async {
-    final raceId = generateRaceId();
-    final raceRef = _database.ref('races/$raceId');
+    return await RetryHelper.retryWithTimeout(
+      operation: () async {
+        final raceId = generateRaceId();
+        final raceRef = _database.ref('races/$raceId');
 
-    final runner = Runner(
-      id: runnerId,
-      name: runnerName,
-      distance: 0.0,
-      pace: 0.0,
-      elapsedTime: 0,
-      lastUpdate: DateTime.now(),
-    );
+        final runner = Runner(
+          id: runnerId,
+          name: runnerName,
+          distance: 0.0,
+          pace: 0.0,
+          elapsedTime: 0,
+          lastUpdate: DateTime.now(),
+        );
 
-    final raceData = {
-      'created_at': DateTime.now().millisecondsSinceEpoch,
-      'is_active': true,
-      'status': 'waiting',
-      'creator_id': runnerId,
-      'runners': {
-        runnerId: runner.toJson(),
+        final raceData = {
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+          'is_active': true,
+          'status': 'waiting',
+          'creator_id': runnerId,
+          'runners': {
+            runnerId: runner.toJson(),
+          },
+        };
+
+        await raceRef.set(raceData);
+        return raceId;
       },
-    };
-
-    await raceRef.set(raceData);
-    return raceId;
-  }
-
-  // Join an existing race
-  Future<bool> joinRace(String raceId, String runnerId, String runnerName) async {
-    final raceRef = _database.ref('races/$raceId');
-
-    // Check if race exists
-    final snapshot = await raceRef.get();
-    if (!snapshot.exists) {
-      return false;
-    }
-
-    // Check if race is active
-    final raceData = snapshot.value as Map<dynamic, dynamic>;
-    if (raceData['is_active'] != true) {
-      return false;
-    }
-
-    // Add runner to race
-    final runner = Runner(
-      id: runnerId,
-      name: runnerName,
-      distance: 0.0,
-      pace: 0.0,
-      elapsedTime: 0,
-      lastUpdate: DateTime.now(),
+      shouldRetry: RetryHelper.isRetryableFirebaseError,
     );
-
-    await raceRef.child('runners/$runnerId').set(runner.toJson());
-    return true;
   }
 
-  // Update runner stats
+  // Join an existing race with retry logic
+  Future<bool> joinRace(String raceId, String runnerId, String runnerName) async {
+    try {
+      return await RetryHelper.retryWithTimeout(
+        operation: () async {
+          final raceRef = _database.ref('races/$raceId');
+
+          // Check if race exists
+          final snapshot = await raceRef.get();
+          if (!snapshot.exists) {
+            return false;
+          }
+
+          // Check if race is active
+          final raceData = snapshot.value as Map<dynamic, dynamic>;
+          if (raceData['is_active'] != true) {
+            return false;
+          }
+
+          // Add runner to race
+          final runner = Runner(
+            id: runnerId,
+            name: runnerName,
+            distance: 0.0,
+            pace: 0.0,
+            elapsedTime: 0,
+            lastUpdate: DateTime.now(),
+          );
+
+          await raceRef.child('runners/$runnerId').set(runner.toJson());
+          return true;
+        },
+        shouldRetry: RetryHelper.isRetryableFirebaseError,
+      );
+    } catch (e) {
+      debugPrint('Error joining race: $e');
+      return false;
+    }
+  }
+
+  // Update runner stats with error handling (no retry - called frequently)
   Future<void> updateRunnerStats({
     required String raceId,
     required String runnerId,
@@ -91,21 +108,30 @@ class FirebaseService {
     double? latitude,
     double? longitude,
   }) async {
-    final runnerRef = _database.ref('races/$raceId/runners/$runnerId');
+    try {
+      final runnerRef = _database.ref('races/$raceId/runners/$runnerId');
 
-    final updates = {
-      'distance': distance,
-      'pace': pace,
-      'elapsed_time': elapsedTime,
-      'last_update': DateTime.now().millisecondsSinceEpoch,
-    };
+      final updates = {
+        'distance': distance,
+        'pace': pace,
+        'elapsed_time': elapsedTime,
+        'last_update': DateTime.now().millisecondsSinceEpoch,
+      };
 
-    if (latitude != null && longitude != null) {
-      updates['latitude'] = latitude;
-      updates['longitude'] = longitude;
+      if (latitude != null && longitude != null) {
+        updates['latitude'] = latitude;
+        updates['longitude'] = longitude;
+      }
+
+      // Use timeout without retry since this is called every second
+      await RetryHelper.withTimeout(
+        operation: () => runnerRef.update(updates),
+        timeout: const Duration(seconds: 3),
+      );
+    } catch (e) {
+      // Log error but don't throw - stats updates should fail gracefully
+      debugPrint('Failed to update runner stats: $e');
     }
-
-    await runnerRef.update(updates);
   }
 
   // Listen to race updates
@@ -180,36 +206,64 @@ class FirebaseService {
     await raceRef.update({'is_active': false});
   }
 
-  // Check if race exists
+  // Check if race exists with retry logic
   Future<bool> raceExists(String raceId) async {
-    final raceRef = _database.ref('races/$raceId');
-    final snapshot = await raceRef.get();
-    return snapshot.exists;
+    try {
+      return await RetryHelper.retryWithTimeout(
+        operation: () async {
+          final raceRef = _database.ref('races/$raceId');
+          final snapshot = await raceRef.get();
+          return snapshot.exists;
+        },
+        shouldRetry: RetryHelper.isRetryableFirebaseError,
+      );
+    } catch (e) {
+      debugPrint('Error checking if race exists: $e');
+      return false;
+    }
   }
 
-  // Get race once (without listening)
+  // Get race once (without listening) with retry logic
   Future<Race?> getRace(String raceId) async {
-    final raceRef = _database.ref('races/$raceId');
-    final snapshot = await raceRef.get();
+    try {
+      return await RetryHelper.retryWithTimeout(
+        operation: () async {
+          final raceRef = _database.ref('races/$raceId');
+          final snapshot = await raceRef.get();
 
-    if (!snapshot.exists) return null;
+          if (!snapshot.exists) return null;
 
-    final data = snapshot.value as Map<dynamic, dynamic>;
-    return Race.fromJson(raceId, data);
+          final data = snapshot.value as Map<dynamic, dynamic>;
+          return Race.fromJson(raceId, data);
+        },
+        shouldRetry: RetryHelper.isRetryableFirebaseError,
+      );
+    } catch (e) {
+      debugPrint('Error getting race: $e');
+      return null;
+    }
   }
 
-  // Update race status
+  // Update race status with retry logic
   Future<void> updateRaceStatus(String raceId, String status) async {
-    await _database.ref('races/$raceId/status').set(status);
+    await RetryHelper.retryWithTimeout(
+      operation: () => _database.ref('races/$raceId/status').set(status),
+      shouldRetry: RetryHelper.isRetryableFirebaseError,
+    );
   }
 
   // Start race with timestamp (sets status to 'running' and records start time)
   Future<void> startRaceWithTimestamp(String raceId) async {
-    final raceRef = _database.ref('races/$raceId');
-    await raceRef.update({
-      'status': 'running',
-      'race_start_time': DateTime.now().millisecondsSinceEpoch,
-    });
+    await RetryHelper.retryWithTimeout(
+      operation: () {
+        final raceRef = _database.ref('races/$raceId');
+        return raceRef.update({
+          'status': 'running',
+          'race_start_time': DateTime.now().millisecondsSinceEpoch,
+        });
+      },
+      shouldRetry: RetryHelper.isRetryableFirebaseError,
+    );
   }
 
   // Dispose resources
