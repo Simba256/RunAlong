@@ -7,6 +7,7 @@ class LocationService {
   StreamSubscription<Position>? _positionStreamSubscription;
   Position? _lastPosition;
   Position? _previousPosition;
+  DateTime? _lastPositionTime;
 
   double _totalDistance = 0.0; // in meters
   final List<double> _recentSpeeds = []; // for pace calculation
@@ -75,6 +76,7 @@ class LocationService {
     _recentSpeeds.clear();
     _lastPosition = null;
     _previousPosition = null;
+    _lastPositionTime = null;
 
     const locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
@@ -84,7 +86,7 @@ class LocationService {
     _positionStreamSubscription = Geolocator.getPositionStream(
       locationSettings: locationSettings,
     ).listen((Position position) {
-      if (_lastPosition != null) {
+      if (_lastPosition != null && _lastPositionTime != null) {
         // Calculate distance from last position
         final distance = _calculateDistance(
           _lastPosition!.latitude,
@@ -97,18 +99,32 @@ class LocationService {
         if (distance > AppConstants.minSignificantMovement) {
           _totalDistance += distance;
 
-          // Calculate and store speed for pace
-          // Use device's speed if available, otherwise calculate from distance/time
-          final speed = position.speed > 0 ? position.speed : distance / 1.0; // assume 1 second interval
-          _recentSpeeds.add(speed);
-          if (_recentSpeeds.length > AppConstants.speedSampleSize) {
-            _recentSpeeds.removeAt(0);
+          // Calculate speed based on actual time difference
+          final timeDiff = position.timestamp.difference(_lastPositionTime!).inSeconds;
+          if (timeDiff > 0) {
+            final speed = distance / timeDiff; // meters per second
+
+            // Add outlier detection to filter GPS glitches
+            if (_recentSpeeds.isNotEmpty) {
+              final avgSpeed = _recentSpeeds.reduce((a, b) => a + b) / _recentSpeeds.length;
+              // Ignore speeds that are 3x different from average (likely GPS errors)
+              // or unrealistically high (> 15 m/s = 54 km/h = very fast sprint)
+              if (speed < avgSpeed * 3 && speed < 15.0) {
+                _addSpeed(speed);
+              }
+            } else {
+              // First speed sample, accept if reasonable (< 15 m/s)
+              if (speed < 15.0) {
+                _addSpeed(speed);
+              }
+            }
           }
         }
       }
 
       _previousPosition = _lastPosition;
       _lastPosition = position;
+      _lastPositionTime = position.timestamp;
 
       // Callback with updated data
       onLocationUpdate(position, _totalDistance, currentPace);
@@ -143,12 +159,21 @@ class LocationService {
     return degrees * pi / 180;
   }
 
+  // Add speed to recent speeds list with size limit
+  void _addSpeed(double speed) {
+    _recentSpeeds.add(speed);
+    if (_recentSpeeds.length > AppConstants.speedSampleSize) {
+      _recentSpeeds.removeAt(0);
+    }
+  }
+
   // Reset tracking data
   void reset() {
     _totalDistance = 0.0;
     _recentSpeeds.clear();
     _lastPosition = null;
     _previousPosition = null;
+    _lastPositionTime = null;
     _startTime = null;
   }
 
