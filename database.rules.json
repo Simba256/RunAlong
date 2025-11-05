@@ -1,0 +1,93 @@
+{
+  "rules": {
+    "races": {
+      "$raceId": {
+        // Anyone can read an active race
+        ".read": "data.child('is_active').val() === true",
+
+        // Only allow creation of new races (not overwriting existing ones)
+        ".write": "!data.exists()",
+
+        // Race metadata fields
+        "created_at": {
+          ".validate": "newData.isNumber()"
+        },
+        "is_active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "status": {
+          // Only the race creator can change status
+          ".write": "data.parent().child('creator_id').val() === $runnerId ||
+                     root.child('races/' + $raceId + '/creator_id').val() === $runnerId",
+          ".validate": "newData.isString() &&
+                       (newData.val() === 'waiting' ||
+                        newData.val() === 'countdown' ||
+                        newData.val() === 'running' ||
+                        newData.val() === 'finished')"
+        },
+        "creator_id": {
+          ".validate": "newData.isString()"
+        },
+        "race_start_time": {
+          ".validate": "newData.isNumber()"
+        },
+
+        // Runners data
+        "runners": {
+          "$runnerId": {
+            // Runners can only write their own data
+            ".write": "true",
+
+            // Validate runner data structure
+            ".validate": "newData.hasChildren(['name', 'distance', 'pace', 'elapsed_time', 'last_update'])",
+
+            "name": {
+              ".validate": "newData.isString() &&
+                           newData.val().length > 0 &&
+                           newData.val().length <= 50"
+            },
+            "distance": {
+              ".validate": "newData.isNumber() &&
+                           newData.val() >= 0 &&
+                           newData.val() <= 100000"
+            },
+            "pace": {
+              ".validate": "newData.isNumber() &&
+                           newData.val() >= 0 &&
+                           newData.val() <= 60"
+            },
+            "elapsed_time": {
+              ".validate": "newData.isNumber() &&
+                           newData.val() >= 0 &&
+                           newData.val() <= 86400"
+            },
+            "last_update": {
+              ".validate": "newData.isNumber()"
+            },
+            "latitude": {
+              ".validate": "newData.isNumber() &&
+                           newData.val() >= -90 &&
+                           newData.val() <= 90"
+            },
+            "longitude": {
+              ".validate": "newData.isNumber() &&
+                           newData.val() >= -180 &&
+                           newData.val() <= 180"
+            },
+
+            // Don't allow any other fields
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+
+    // Deny access to anything else
+    "$other": {
+      ".read": false,
+      ".write": false
+    }
+  }
+}

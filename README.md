@@ -66,19 +66,11 @@
      }
    }
    ```
-5. Later, update rules for production:
-   ```json
-   {
-     "rules": {
-       "races": {
-         "$raceId": {
-           ".read": true,
-           ".write": true
-         }
-       }
-     }
-   }
-   ```
+5. **IMPORTANT**: Deploy production security rules:
+   - See `FIREBASE_SECURITY_SETUP.md` for detailed instructions
+   - Security rules file: `database.rules.json`
+   - Deploy via Firebase Console or Firebase CLI
+   - These rules prevent data manipulation and validate all inputs
 
 ### 5. Verify Firebase Configuration
 
