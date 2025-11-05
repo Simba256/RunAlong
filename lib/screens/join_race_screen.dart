@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/location_provider.dart';
 import '../providers/race_provider.dart';
+import '../utils/validation.dart';
 import 'waiting_room_screen.dart';
 
 class JoinRaceScreen extends StatefulWidget {
@@ -24,19 +25,23 @@ class _JoinRaceScreenState extends State<JoinRaceScreen> {
   }
 
   Future<void> _joinRace() async {
-    final name = _nameController.text.trim();
-    final raceId = _raceIdController.text.trim().toUpperCase();
+    final name = Validation.sanitizeRunnerName(_nameController.text);
+    final raceId = Validation.sanitizeRaceId(_raceIdController.text);
 
-    if (name.isEmpty) {
+    // Validate runner name
+    final nameError = Validation.validateRunnerName(name);
+    if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your name')),
+        SnackBar(content: Text(nameError)),
       );
       return;
     }
 
-    if (raceId.isEmpty) {
+    // Validate race ID
+    final raceIdError = Validation.validateRaceId(raceId);
+    if (raceIdError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a race ID')),
+        SnackBar(content: Text(raceIdError)),
       );
       return;
     }

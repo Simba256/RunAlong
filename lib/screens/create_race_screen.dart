@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/location_provider.dart';
 import '../providers/race_provider.dart';
+import '../utils/validation.dart';
 import 'waiting_room_screen.dart';
 
 class CreateRaceScreen extends StatefulWidget {
@@ -23,11 +24,13 @@ class _CreateRaceScreenState extends State<CreateRaceScreen> {
   }
 
   Future<void> _createRace() async {
-    final name = _nameController.text.trim();
+    final name = Validation.sanitizeRunnerName(_nameController.text);
 
-    if (name.isEmpty) {
+    // Validate runner name
+    final nameError = Validation.validateRunnerName(name);
+    if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your name')),
+        SnackBar(content: Text(nameError)),
       );
       return;
     }
