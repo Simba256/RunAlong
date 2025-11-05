@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../constants/app_constants.dart';
 import '../providers/race_provider.dart';
 import 'race_dashboard_screen.dart';
 
@@ -401,7 +402,7 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
                         SizedBox(
                           height: 64,
                           child: ElevatedButton(
-                            onPressed: runners.length >= 2 ? _startRace : null,
+                            onPressed: runners.length >= AppConstants.minRunnersToStart ? _startRace : null,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFFC4C02),
                               foregroundColor: Colors.white,
@@ -417,7 +418,7 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
                                 const Icon(Icons.play_arrow, size: 32),
                                 const SizedBox(width: 12),
                                 Text(
-                                  runners.length >= 2
+                                  runners.length >= AppConstants.minRunnersToStart
                                       ? 'Start Race'
                                       : 'Waiting for runners...',
                                   style: const TextStyle(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:firebase_database/firebase_database.dart';
+import '../constants/app_constants.dart';
 import '../models/race.dart';
 import '../models/runner.dart';
 
@@ -8,11 +9,13 @@ class FirebaseService {
   final FirebaseDatabase _database = FirebaseDatabase.instance;
   StreamSubscription<DatabaseEvent>? _raceSubscription;
 
-  // Generate a random 6-character race ID
+  // Generate a random race ID
   String generateRaceId() {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final random = Random();
-    return List.generate(6, (index) => chars[random.nextInt(chars.length)]).join();
+    return List.generate(
+      AppConstants.raceIdLength,
+      (index) => AppConstants.raceIdChars[random.nextInt(AppConstants.raceIdChars.length)],
+    ).join();
   }
 
   // Generate a random runner ID
@@ -131,15 +134,15 @@ class FirebaseService {
     if (oldRace.status != newRace.status) return true;
     if (oldRace.runners.length != newRace.runners.length) return true;
 
-    // Check if any runner's data changed significantly (more than 0.01 km or 1 second)
+    // Check if any runner's data changed significantly
     for (var entry in newRace.runners.entries) {
       final oldRunner = oldRace.runners[entry.key];
       final newRunner = entry.value;
 
       if (oldRunner == null) return true;
-      if ((newRunner.distance - oldRunner.distance).abs() > 10) return true; // 10 meters
+      if ((newRunner.distance - oldRunner.distance).abs() > AppConstants.minDistanceChange) return true;
       if ((newRunner.elapsedTime - oldRunner.elapsedTime).abs() > 0) return true;
-      if ((newRunner.pace - oldRunner.pace).abs() > 0.1) return true;
+      if ((newRunner.pace - oldRunner.pace).abs() > AppConstants.minPaceChange) return true;
     }
 
     return false;

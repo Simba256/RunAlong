@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:geolocator/geolocator.dart';
+import '../constants/app_constants.dart';
 
 class LocationService {
   StreamSubscription<Position>? _positionStreamSubscription;
@@ -9,7 +10,6 @@ class LocationService {
 
   double _totalDistance = 0.0; // in meters
   final List<double> _recentSpeeds = []; // for pace calculation
-  static const int _speedSampleSize = 10; // samples for rolling average
 
   DateTime? _startTime;
 
@@ -78,7 +78,7 @@ class LocationService {
 
     const locationSettings = LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 0, // Update continuously, not just when moving
+      distanceFilter: AppConstants.locationUpdateDistanceFilter,
     );
 
     _positionStreamSubscription = Geolocator.getPositionStream(
@@ -93,16 +93,15 @@ class LocationService {
           position.longitude,
         );
 
-        // Only add if movement is significant (> 0.5 meters to avoid GPS jitter)
-        // Reduced from 2 meters to be more responsive for walking
-        if (distance > 0.5) {
+        // Only add if movement is significant to avoid GPS jitter
+        if (distance > AppConstants.minSignificantMovement) {
           _totalDistance += distance;
 
           // Calculate and store speed for pace
           // Use device's speed if available, otherwise calculate from distance/time
           final speed = position.speed > 0 ? position.speed : distance / 1.0; // assume 1 second interval
           _recentSpeeds.add(speed);
-          if (_recentSpeeds.length > _speedSampleSize) {
+          if (_recentSpeeds.length > AppConstants.speedSampleSize) {
             _recentSpeeds.removeAt(0);
           }
         }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/app_constants.dart';
 import '../models/runner.dart';
 
 class RunnerStatsCard extends StatelessWidget {
@@ -137,7 +138,7 @@ class RunnerStatsCard extends StatelessWidget {
   }
 
   Widget _buildLiveIndicator() {
-    final isRecent = DateTime.now().difference(runner.lastUpdate).inSeconds < 10;
+    final isRecent = DateTime.now().difference(runner.lastUpdate).inSeconds < AppConstants.liveIndicatorTimeout;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -179,7 +180,7 @@ class RunnerStatsCard extends StatelessWidget {
   String _getLastUpdateText() {
     final diff = DateTime.now().difference(runner.lastUpdate);
 
-    if (diff.inSeconds < 10) {
+    if (diff.inSeconds < AppConstants.liveIndicatorTimeout) {
       return 'Just now';
     } else if (diff.inSeconds < 60) {
       return '${diff.inSeconds}s ago';

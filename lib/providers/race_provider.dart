@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../constants/app_constants.dart';
 import '../models/race.dart';
 import '../models/runner.dart';
 import '../services/firebase_service.dart';
@@ -121,8 +122,8 @@ class RaceProvider with ChangeNotifier {
       longitude: getLongitude?.call(),
     );
 
-    // Then update every 1 second for real-time tracking
-    _updateTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    // Then update at configured interval for real-time tracking
+    _updateTimer = Timer.periodic(AppConstants.statsUpdateInterval, (timer) {
       _updateRunnerStats(
         distance: getDistance(),
         pace: getPace(),
@@ -225,8 +226,8 @@ class RaceProvider with ChangeNotifier {
       // Set status to countdown
       await _firebaseService.updateRaceStatus(_currentRace!.raceId, 'countdown');
 
-      // Wait 3 seconds for countdown
-      await Future.delayed(const Duration(seconds: 3));
+      // Wait for countdown
+      await Future.delayed(Duration(seconds: AppConstants.countdownSeconds));
 
       // Set status to running and set race start time
       await _firebaseService.startRaceWithTimestamp(_currentRace!.raceId);

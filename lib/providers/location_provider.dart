@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import '../constants/app_constants.dart';
 import '../services/location_service.dart';
 
 class LocationProvider with ChangeNotifier {
@@ -76,8 +77,11 @@ class LocationProvider with ChangeNotifier {
         _pace = pace;
         _elapsedTime = _locationService.elapsedTime;
 
-        // Add position to route points
+        // Add position to route points (limit size to prevent memory issues)
         _routePoints.add(LatLng(position.latitude, position.longitude));
+        if (_routePoints.length > AppConstants.maxRoutePoints) {
+          _routePoints.removeRange(0, _routePoints.length - AppConstants.maxRoutePoints);
+        }
 
         notifyListeners();
       },
