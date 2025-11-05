@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "534771104267",
+    "project_id": "runalong-a0ec3",
+    "storage_bucket": "runalong-a0ec3.firebasestorage.app",
+    "firebase_url": "https://runalong-a0ec3-default-rtdb.asia-southeast1.firebasedatabase.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:534771104267:android:ec13d1f77e4337806e650e",
+        "android_client_info": {
+          "package_name": "com.runalong.run_along"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDJbUIbhSrwfxr9gvA0KPRAu5LOxmpy7sw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
